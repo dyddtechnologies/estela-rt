@@ -218,6 +218,23 @@ const reply = await waitFor(registry, 'reply.http-1', 2_000);
 
 `captureTrail()` + `expectNoLeak()` prueban que un secreto (una tarjeta, un token) nunca llega a un log, un store o un ledger.
 
+## 🤖 Skills para agentes de IA
+
+[`skills/`](./skills) trae skills `SKILL.md` portables para que los agentes de código (Claude Code, Codex,
+Cursor o cualquier runtime compatible con SKILL.md) usen ESTELA como corresponde en vez de reescribir lo
+que ya hace:
+
+| Skill | Para qué |
+|---|---|
+| [`estela-setup`](./skills/estela-setup/SKILL.md) | Agregar ESTELA a un servicio NestJS: módulo, care, privacidad, sagas |
+| [`estela-flows`](./skills/estela-flows/SKILL.md) | Escribir canales, flujos y activators respetando las invariantes |
+| [`estela-testing`](./skills/estela-testing/SKILL.md) | Probar flujos de forma determinista, con chequeo de fugas y perfilado |
+| [`estela-review`](./skills/estela-review/SKILL.md) | Revisar un pull request que usa ESTELA |
+
+```bash
+for s in estela-setup estela-flows estela-testing estela-review; do cp -R skills/$s ~/.claude/skills/; done
+```
+
 ## 🔄 Actualizar
 
 1. **Instala la URL de la versión nueva** (ver [Releases](https://github.com/dyddtechnologies/estela-rt/releases); cada una lista sus cambios).
