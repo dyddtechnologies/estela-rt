@@ -84,7 +84,7 @@ Where it goes (each takes a `CareRef`: a profile name, an inline `Care`, `{ use,
 | Subject | Option | Notes |
 |---|---|---|
 | Outbound REST binding | `care` on the binding, `outbound.rest.defaults`, `@OutboundRest`, ad-hoc `request()` | `timeoutMs` / `retry` stay as the 0.9.0 spellings (no tries left, no spread) |
-| Outbound gRPC binding | `care` on `OutboundGrpcGateway.bind` or `bindGrpcOut`, `outbound.grpc.defaults`, `care.defaults['outbound-grpc']` | `eachTryMs` is the gRPC deadline; `tries.on` defaults to `['transient']`; no call-level `care` (call `eachTryMs` only); `bindGrpcOut` without care: one try, no deadline |
+| Outbound gRPC binding | `care` on `OutboundGrpcGateway.bind` or `bindGrpcOut`, `outbound.grpc.defaults`, `care.defaults['outbound-grpc']` | `eachTryMs` is the gRPC deadline; `tries.on` defaults to `['transient']`; no call-level `care` (call `eachTryMs` only); `bindGrpcOut` without care: one try, no deadline. Next release: `lanes.key` + `maxKeys` (bulkhead per key value), `outbound.grpc.requireDeadline`, and an outside cancel of the enclosing care scope ends the try as `cancelled` (no more tries) |
 | Activator | `@ServiceActivator(ch, { care })` | extra tries only with `idempotent: true` or a message key; prefer `lanes` + `patience` here |
 | Inbound | `@InboundRest({ care })`, `inbound.care` | `lanes` / `pace` only; 429 + `Retry-After` before the idempotency claim; refused on Rabbit |
 | Saga step | `.outbound(name, run, { compensate, care })` | no `planB`; `tries.max > 1` needs `tries.idempotent: true`; one hop; compensate once after the last try |
@@ -113,6 +113,19 @@ on awaited targets; `to` → all but `planB`, except `planB: { channel }` (plain
 - Read the running try's abort signal with `currentTrySignal()` inside activators, flow functions
   and saga steps.
 
+## Declared contexts (next release)
+
+- With `forRoot({ context })`, choose `context` on every `queue` / `pubsub` / `fanout` channel:
+  `'all'` when its handlers need the app context (environment, request id), a list when only some,
+  `'none'` for channels that must not depend on it (metrics, audit sinks). `direct` = `'all'`.
+- Handlers read the context from the app's own store (`envStore.getStore()`): Estela restores it
+  before every activator, flow step, outbound binding and saga step. Never copy it by hand into the
+  payload or a `headers(...)` step (context headers are reserved and refused there).
+- A context with `required: true` turns a missing header into `ContextMissingError` at the dispatch,
+  before the handler: an awaited send rejects, a queue/pubsub failure goes to `error.channel`.
+- Outbound gRPC per message: pick the client in `resolveCall(ctx)` (runs inside `restore`), not by
+  reading a global inside `call`.
+
 ## Privacy (what the trail shows)
 
 - Put rules where the data lives: `ChannelSpec.privacy` (a profile name such as `'card'`, a list of
@@ -136,7 +149,8 @@ on awaited targets; `to` → all but `planB`, except `planB: { channel }` (plain
 
 - Importing business classes from a flow (flows are strings + functions only).
 - `void handler(...)` when subscribing a flow to an awaited channel (breaks producer waiting).
-- Relying on ambient ALS across `setImmediate`/buffers — context is rebuilt from `msg.headers`.
+- Relying on ambient ALS across `setImmediate`/buffers without declaring it — trace context is rebuilt
+  from `msg.headers`; an app `AsyncLocalStorage` survives a `queue` only as a declared `ContextSpec`.
 - Adding Kafka/BullMQ to channels (v1 out of scope — propose an adapter instead).
 - A hand-written retry loop around an Estela call (use `care` instead).
 - Logging a payload or an upstream error yourself without `privacy.forLog(...)` /

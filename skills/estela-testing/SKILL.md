@@ -1,6 +1,6 @@
 ---
 name: estela-testing
-description: Test ESTELA flows, channels and activators deterministically with the /testing subpath — bindFlow, waitFor, collect, createTestMessage, captureTrail/expectNoLeak, the profiling harness (profile, profileFlow, expectWithinBudget, expectNoRetention) and the invariant checklists. Use when writing tests for ESTELA-based features or profiling a flow.
+description: Test ESTELA flows, channels and activators deterministically with the /testing subpath — bindFlow, waitFor, collect, createTestMessage, testContext, captureTrail/expectNoLeak, the profiling harness (profile, profileFlow, expectWithinBudget, expectNoRetention) and the invariant checklists. Use when writing tests for ESTELA-based features or profiling a flow.
 ---
 
 # estela-testing — deterministic tests for ESTELA
@@ -18,6 +18,9 @@ bindFlow(PlaceOrderFlow, registry, {
 const done = waitFor(registry, 'out', 2_000);
 const c = collect(registry, 'domain.events');
 ```
+
+Since 0.16 `@estela/nest/testing` resolves with every `moduleResolution` (Nest's default `"node"`
+included); on 0.15.x it needs `node16`, `nodenext` or `bundler`.
 
 ## What to assert per feature
 
@@ -42,6 +45,34 @@ const c = collect(registry, 'domain.events');
   flight) and `RESOURCE_EXHAUSTED` (lanes or pace).
 - For `once` commands: same `request_id` twice → one run and equal responses; another organization
   → a new run; a failure → the retry runs.
+
+## Declared contexts (next release)
+
+```ts
+import { testContext } from '@estela/nest/testing';
+
+const env = testContext('env', ['x-env'], { required: true }); // a ContextSpec over its own store
+// IntegrationModule.forRoot({ context: [env], channels: [{ name: 'work', type: 'queue', context: 'all' }] })
+
+it('restores the environment behind a queue', async () => {
+  await env.run({ 'x-env': 'staging' }, () => registry.send('work', 1));
+  // in the activator: env.current() -> { 'x-env': 'staging' }
+});
+afterAll(() => env.disable()); // a live AsyncLocalStorage costs every later async operation
+```
+
+Assert per context: restored behind each non-`direct` channel kind you use; `ContextMissingError`
+when a `required` header is missing; `'none'` channels see no context; context headers absent from
+outbound metadata unless listed in `wire`; `expectNoLeak` for `sensitive` headers.
+
+## Outbound gRPC per message (next release)
+
+- `resolveCall`: two messages with different keys reach different stubs; a throwing resolver fails
+  with `OutboundGrpcError` `kind: 'resolve'` and no stub is called.
+- Keyed `lanes`: a slow key fills its own lanes only; another key still runs.
+- Cancellation: run the request inside a care scope (an activator or `handle` step with `patience`)
+  and cancel it; expect `kind: 'cancelled'`, `code: 1` after one try.
+- `requireDeadline: true`: a binding with `eachTryMs: 0` fails the module boot (`no deadline`).
 
 ## Sagas
 
