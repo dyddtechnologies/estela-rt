@@ -14,7 +14,7 @@
 
   **English** · [Español](./README.es.md)
 
-  [Install](#-install) · [Quick start](#-quick-start-5-minutes) · [What you get](#-what-you-get) · [Channels](#-channels) · [Flow DSL](#-flow-dsl) · [Observability](#-observability) · [Testing](#-testing) · [Upgrade](#-upgrading) · [FAQ](#-faq)
+  [Install](#-install) · [Quick start](#-quick-start-5-minutes) · [What you get](#-what-you-get) · [Channels](#-channels) · [Flow DSL](#-flow-dsl) · [gRPC](#-outbound-grpc-per-message) · [Contexts](#-declared-contexts) · [Observability](#-observability) · [Testing](#-testing) · [Upgrade](#-upgrading) · [FAQ](#-faq)
 </div>
 
 ---
@@ -31,6 +31,8 @@
 | 🔁 **Request/reply** | Ephemeral reply channels and race-free timeouts. |
 | 🛰 **Inbound adapters** | REST · gRPC · RabbitMQ · GraphQL, **declared on your controllers**. |
 | 🔭 **Tracing** | `x-trace-id`, `x-correlation-id`, `x-causation-id`; the context is rebuilt from headers at every hop. |
+| 🧭 **Declared contexts** | Your own `AsyncLocalStorage` (environment, request id…) travels in headers and is restored behind every channel. *Next release.* |
+| 📡 **Outbound gRPC per message** | Pick the client per message, `nice-grpc` adapter, bulkhead per key, required deadlines. *Next release.* |
 | 🛡 **Idempotency** | `flow:*` / `activator:*` scopes with a swappable store (memory or Redis). |
 | 🧾 **Sagas** | Units of work, compensation, locks, retry, `afterCommit` and state machines with `transition()`. |
 | 🔒 **Privacy** | Marks private data so logs, stores and ledgers never keep it. |
@@ -51,7 +53,7 @@ flowchart LR
 ESTELA is distributed as a **GitHub Release asset**, so you don't need an npm registry or a token. Pin an exact version:
 
 ```bash
-npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.14.3/estela-nest-0.14.3.tgz
+npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.16.0/estela-nest-0.16.0.tgz
 ```
 
 <details>
@@ -71,15 +73,17 @@ Works the same with `pnpm add` and `yarn add`. The URL stays in your `package.js
 |---|---|---|
 | Node.js | **18+** | |
 | `@nestjs/common`, `@nestjs/core` | 10 · 11 (see note) | peer |
-| `@nestjs/swagger` | 7 or 8 | peer |
+| `@nestjs/swagger` | 7 · 8 · 11 | **optional** since 0.16, only for `setupIntegrationSwagger` |
 | `reflect-metadata` | ≥ 0.1.13 | peer |
 | `rxjs` | 7 | peer |
 | `amqplib` · `@grpc/grpc-js` · `@nestjs/graphql` | — | **optional**, only for the RabbitMQ / gRPC / GraphQL adapters |
 
-> **Compatibility notes for v0.14.3** (checked by compiling the quick start below):
-> - ✅ **NestJS 10** with `@nestjs/swagger` 7/8 installs cleanly.
-> - ⚠️ **NestJS 11** uses `@nestjs/swagger` 11, but ESTELA's peer range is still `^7 || ^8`. Until a release widens it, install with `npm install --legacy-peer-deps`.
-> - ⚠️ **`@estela/nest/testing`** is a subpath export: TypeScript resolves it with `"moduleResolution": "node16"`, `"nodenext"` or `"bundler"`. Nest's default `"node"` only sees the main entry.
+> **Compatibility notes for v0.16.0** (checked by compiling and booting the examples of this README in a clean NestJS 11 project, without `@nestjs/swagger`):
+> - ✅ **NestJS 10 and 11** install without `--legacy-peer-deps`.
+> - ✅ **`@nestjs/swagger` is optional.** Without it the graph routes and inbound DTOs simply carry no Swagger metadata; `setupIntegrationSwagger` throws `OptionalPeerMissingError` telling you to install it.
+> - ✅ **`@estela/nest/testing`** resolves with every `moduleResolution`, Nest's default `"node"` included.
+>
+> On 0.15.x and older: NestJS 11 needs `npm install --legacy-peer-deps`, and `/testing` needs `"moduleResolution": "node16"`, `"nodenext"` or `"bundler"`.
 
 ### 📦 Entry points
 
@@ -170,6 +174,47 @@ export class OrdersController {
 curl localhost:3000/integration/graph/mermaid
 ```
 
+### ⚙️ Options from your providers: `forRootAsync` (since 0.16)
+
+When channels, care or outbound bindings come from configuration, build the options in a factory.
+`flows` and `graph` stay static: Nest decides the controllers of a module before any provider exists.
+
+```ts
+import { Injectable, Module } from '@nestjs/common';
+import { IntegrationModule } from '@estela/nest';
+
+@Injectable()
+export class AppConfig {
+  readonly auditCapacity = Number(process.env.AUDIT_CAPACITY ?? 10_000);
+}
+
+@Module({ providers: [AppConfig], exports: [AppConfig] })
+export class ConfigModule {}
+
+@Module({
+  imports: [
+    IntegrationModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [AppConfig],
+      useFactory: (config: AppConfig) => ({
+        channels: [
+          { name: 'orders.place', type: 'direct' },
+          { name: 'orders.audit', type: 'queue', capacity: config.auditCapacity },
+        ],
+        idempotency: { enabled: true },
+      }),
+      flows: [PlaceOrderFlow], // static, like forRoot's second argument
+      graph: false,            // static too: never returned by useFactory
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+Same boot log and same graph as `forRoot` with the same options. A factory that throws or rejects, or
+that returns `graph`, fails the boot with `IntegrationConfigError` (`forRootAsync: …`, the original
+error in `cause`). The factory may return a promise.
+
 ## 📨 Channels
 
 | Kind | Semantics |
@@ -193,6 +238,127 @@ curl localhost:3000/integration/graph/mermaid
 | `route` / `to` | Sends to a dynamic channel, or to a fixed one, and **ends** the flow. |
 | `reply` | Answers the inbound caller with `'current'` or `'jumpMerge'`. |
 
+## 📡 Outbound gRPC per message
+
+> *Next release.* Not in 0.16.0.
+
+`OutboundGrpcGateway` makes request/reply gRPC calls with deadlines, tries, typed errors and trace
+metadata. You keep your gRPC client: Estela takes a call function and never imports one.
+
+```ts
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { niceGrpcUnary, OutboundGrpcGateway } from '@estela/nest';
+import { Metadata } from 'nice-grpc-common';
+
+// Any nice-grpc client (or a stub with the same shape): (request, { signal, deadline, metadata })
+interface ProjectsClient {
+  getProject(request: GetProjectRequest, options?: { signal?: AbortSignal; deadline?: Date; metadata?: Metadata }): Promise<Project>;
+}
+declare const clients: Record<string, ProjectsClient>; // one client per region
+
+@Injectable()
+export class ProjectsOut implements OnModuleInit {
+  constructor(private readonly grpcOut: OutboundGrpcGateway) {}
+
+  onModuleInit(): void {
+    this.grpcOut.bind<GetProjectRequest, Project>({
+      name: 'projects.get',
+      method: 'Projects/GetProject',
+      // Called once per message, before the first try: pick the client of this message.
+      resolveCall: (ctx) => {
+        const client = clients[String(ctx.message.headers['x-region'])];
+        if (!client) throw new Error('unknown region'); // -> OutboundGrpcError kind 'resolve', no try runs
+        return niceGrpcUnary(client.getProject.bind(client), (entries) => Metadata(entries));
+      },
+      care: {
+        patience: { eachTryMs: 2_000 },
+        tries: { max: 3 },
+        // A bulkhead per region: 4 calls in flight for each value, at most 50 regions kept (LRU).
+        lanes: { count: 4, key: (ctx) => String(ctx.message?.headers['x-region']), maxKeys: 50 },
+      },
+    }); // bound after boot: still logged once and shown in /integration/graph
+  }
+
+  get(id: string, region: string): Promise<Project> {
+    return this.grpcOut.request<Project>('projects.get', {
+      payload: { id },
+      headers: { idempotencyKey: `project:${id}`, 'x-region': region },
+    });
+  }
+}
+```
+
+| Option | What it does |
+|---|---|
+| `call(request, init, ctx)` | One unary RPC. `init` = `{ metadata, deadline, timeoutMs, signal }`; `ctx` = `{ name, method, channel, message, attempts }`. Two-parameter functions still compile. |
+| `resolveCall(ctx)` | Picks the call function of one message (its region, tenant, environment). Declare exactly one of `call` and `resolveCall`. |
+| `niceGrpcUnary(method, toMetadata)` | Adapts a [nice-grpc](https://github.com/deeplay-io/nice-grpc) unary method: passes the try's `signal` always and `deadline` when the try has one. `grpcUnary` does the same for `@grpc/grpc-js` callback clients. |
+| `lanes: { count, key, maxKeys }` | One group of `count` lanes (plus `waitlist`) **per key value**, so one slow region cannot take the lanes of the others. `maxKeys` (default 1000) bounds the groups, least recently used first. Not on inbound. |
+| `outbound: { grpc: { requireDeadline: true } }` | Refuses at boot every gRPC binding whose `patience.eachTryMs` resolves to 0 (`CareConfigError`: `no deadline`), and shows `patience <time>` in every boot line. Default `false`. |
+
+**Cancellation (behaviour change).** A gRPC call made inside a care scope (an activator or a flow
+`handle` step with its own `patience`) now receives that scope's abort signal, even when the binding
+has `eachTryMs: 0`. When the scope is cancelled from outside, the try fails at once with
+`OutboundGrpcError` `kind: 'cancelled'`, code 1 (`CANCELLED`), classified `rejected`: no more tries
+and not counted by the valve, even if your call function ignores the signal. A try that runs out of
+its own time is still `kind: 'deadline'`, code 4.
+
+## 🧭 Declared contexts
+
+> *Next release.* Not in 0.16.0.
+
+An app that keeps request data in its own `AsyncLocalStorage` (environment, request id, caller)
+declares each one as a `ContextSpec`. Estela **captures** it into message headers at every entry and
+**restores** it at every dispatch, so a handler behind a `queue`, `pubsub` or `fanout` still sees it.
+
+```ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { IntegrationModule, type ContextSpec, type ContextValues } from '@estela/nest';
+
+const envStore = new AsyncLocalStorage<ContextValues>();
+const requestStore = new AsyncLocalStorage<ContextValues>();
+
+const contexts: ContextSpec[] = [
+  {
+    name: 'env',
+    headers: ['x-env'],
+    required: true,                 // a dispatch without x-env fails with ContextMissingError
+    wire: { 'x-env': 'x-env' },     // the only context header sent to gRPC metadata / HTTP headers
+    capture: () => envStore.getStore(),
+    restore: (values, fn) => envStore.run({ ...values }, fn),
+  },
+  {
+    name: 'request',
+    headers: ['x-request-id'],
+    correlationId: (values) => values['x-request-id'], // new messages (and outbound x-correlation-id) use it
+    capture: () => requestStore.getStore(),
+    restore: (values, fn) => requestStore.run({ ...values }, fn),
+  },
+];
+
+IntegrationModule.forRoot({
+  context: contexts,
+  channels: [
+    { name: 'orders.place', type: 'direct' },                     // direct: 'all' by default
+    { name: 'orders.work', type: 'queue', context: 'all' },
+    { name: 'orders.audit', type: 'pubsub', context: ['request'] },
+    { name: 'metrics', type: 'queue', context: 'none' },          // never restored
+  ],
+});
+```
+
+| Rule | |
+|---|---|
+| **Per channel** | With `forRoot({ context })`, every `queue`, `pubsub` and `fanout` channel declares `context`: `'all'`, a list of names or `'none'`. A `direct` channel without it applies `'all'`. Otherwise boot fails with `ContextConfigError`. |
+| **Capture** | Every entry (`registry.send`, inbound REST · gRPC · GraphQL · Rabbit, reply gateway, outbound `request`, `SagaRunner.run`) calls `capture()`. A header the message already carries is kept. A `capture()` that throws or returns a bad value fails the entry with `ContextCaptureError`. |
+| **Restore** | Activators, flow steps, outbound bindings (`request`, `call`, `resolveCall`, care keys) and saga steps run inside `restore(values, fn)`. A `restore` that throws fails the dispatch with `ContextRestoreError` before the handler runs. |
+| **`required`** | A dispatch that applies the context and misses one of its headers fails with `ContextMissingError` (context, header and channel, never a value). |
+| **`'none'`** | No `restore` on that channel; the headers stay on the message for the next hop. |
+| **Headers** | Context headers are reserved: a flow `headers(...)` step and the targets of `carryHeaders` refuse them. They never reach the wire, except those you map in `wire`. `sensitive: true` (or a list) hides them in logs and records, even with `privacy: false`. Each value is capped at 1024 UTF-16 code units (`contextLimits.maxValueLength`). |
+| **Correlation** | At most one context declares `correlationId(values)`. New messages then take that value as `correlationId`, and outbound gRPC calls send it as `x-correlation-id`. Without it nothing changes. |
+
+Boot logs one line per context, never a value: `context: env headers [x-env] (required)`.
+
 ## 🔭 Observability
 
 ```bash
@@ -200,7 +366,7 @@ curl localhost:3000/integration/graph          # nodes · edges · flows (JSON)
 curl localhost:3000/integration/graph/mermaid  # topology as Mermaid
 ```
 
-- **Boot log:** lists every activator, inbound and outbound.
+- **Boot log:** lists every activator, inbound and outbound. Since 0.16 that includes outbound bindings you bind later (for example in `onModuleInit`): each one is logged once, when bound, and a REST or gRPC binding with a channel joins `/integration/graph`.
 - **Headers carried on every hop:**
   - `x-trace-id` / `x-span-id` / `x-parent-span-id`;
   - `x-correlation-id` / `x-causation-id`;
@@ -217,6 +383,21 @@ const reply = await waitFor(registry, 'reply.http-1', 2_000);
 ```
 
 `captureTrail()` + `expectNoLeak()` prove that a secret (a card number, a token) never reaches a log, a store or a ledger.
+
+*Next release:* `testContext(name, headers, options)` gives you a `ContextSpec` over its own store, plus `run`, `current` and `disable`:
+
+```ts
+import { testContext } from '@estela/nest/testing';
+
+const env = testContext('env', ['x-env'], { required: true });
+// IntegrationModule.forRoot({ context: [env], channels: [...] })
+
+it('keeps the environment behind a queue', async () => {
+  await env.run({ 'x-env': 'staging' }, () => registry.send('orders.place', { qty: 1 }));
+  // inside the handler: env.current() -> { 'x-env': 'staging' }
+});
+afterAll(() => env.disable());
+```
 
 ## 🤖 Skills for AI agents
 
@@ -240,6 +421,11 @@ for s in estela-setup estela-flows estela-testing estela-review; do cp -R skills
 2. **Read the notes** for anything marked **BREAKING** or **behaviour change**.
 3. **Run your test suite.**
 4. **Compare the boot log** and `/integration/graph` with the previous version: you should see the same activators, inbound and outbound endpoints.
+
+| Version | What to check |
+|---|---|
+| **0.16** | `@nestjs/swagger` is now optional: if you call `setupIntegrationSwagger`, keep it in your own `package.json`. Bindings made after boot now show up in the boot log and the graph. |
+| **Next release** | gRPC calls inside a care scope get its signal and fail as `cancelled` (no more tries) when it is cancelled, see [Cancellation](#-outbound-grpc-per-message). Declared contexts are opt-in: without `forRoot({ context })` nothing changes. |
 
 ## ❓ FAQ
 
