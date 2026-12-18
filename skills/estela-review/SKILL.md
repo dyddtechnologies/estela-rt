@@ -45,6 +45,18 @@ Reject the PR if ANY of these fail:
       no deadline, no typed error, no care, no trace or idempotency metadata. A `CommandResponse`
       with `ok = false` read after the call instead of through `failedReply` (it escapes `classify`
       and `mapError`).
+- [ ] A gRPC client chosen per message inside `call` (global lookup, `if` on a header) instead of
+      `resolveCall(ctx)`; lanes shared by every tenant/region where one slow value can starve the
+      rest (use `lanes.key` with a bounded `maxKeys`); a side-effecting service with bindings that
+      can leave without a deadline (turn on `outbound.grpc.requireDeadline`).
+- [ ] Code that retries or swallows an `OutboundGrpcError` of kind `'cancelled'` (the caller was
+      cancelled: stop, do not try again).
+- [ ] App context (`AsyncLocalStorage`) copied by hand into payloads or headers, or re-entered with
+      `store.run` inside handlers, instead of a declared `ContextSpec`; a non-`direct` channel whose
+      `context` choice is not deliberate; a context header written by a `headers(...)` step or a
+      `carryHeaders` target; a credential-like context header without `sensitive` or sent to the
+      wire through `wire` without a reason; a hand-made `x-correlation-id` when a context owns the
+      correlation.
 - [ ] `'busy'` added to `valve.countOn` without a written reason (a 429 is not an outage).
 - [ ] Inbound limits (`lanes`, `pace`) placed anywhere but the inbound spec: they must turn calls
       away before the idempotency claim.

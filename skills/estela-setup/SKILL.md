@@ -1,6 +1,6 @@
 ---
 name: estela-setup
-description: Wire the ESTELA EIP runtime (IntegrationModule.forRoot) into a NestJS app — channels, flows, activators, inbound adapters and error handling. Use when adding ESTELA to a NestJS project or bootstrapping message-driven features.
+description: Wire the ESTELA EIP runtime (IntegrationModule.forRoot / forRootAsync) into a NestJS app — channels, flows, activators, inbound adapters, outbound gRPC, declared contexts and error handling. Use when adding ESTELA to a NestJS project or bootstrapping message-driven features.
 ---
 
 # estela-setup — adopt ESTELA in a NestJS app
@@ -10,7 +10,8 @@ description: Wire the ESTELA EIP runtime (IntegrationModule.forRoot) into a Nest
 ```bash
 # Pin an exact version from https://github.com/dyddtechnologies/estela-rt/releases
 npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v<version>/estela-nest-<version>.tgz
-# peers: @nestjs/common/core ^10||^11, @nestjs/swagger ^7||^8, reflect-metadata, rxjs
+# peers: @nestjs/common/core ^10||^11, reflect-metadata, rxjs
+# @nestjs/swagger ^7||^8||^11 is optional since 0.16: only setupIntegrationSwagger needs it
 ```
 
 ## Wire the module (global — do this once, in AppModule)
@@ -32,6 +33,25 @@ IntegrationModule.forRoot(
   },
   [PlaceOrderFlow, RouteByCountryFlow],
 )
+```
+
+Options from config providers (since 0.16): `IntegrationModule.forRootAsync({ imports, inject,
+useFactory, flows, graph })`. `useFactory` returns every `forRoot` option except `graph` (may be async);
+`flows` and `graph` are static arguments. A factory that throws, rejects or returns `graph` fails boot
+with `IntegrationConfigError` (`forRootAsync: …`, original error in `cause`). Boot log and graph are
+the same as `forRoot` with the same options.
+
+```ts
+IntegrationModule.forRootAsync({
+  imports: [ConfigModule],
+  inject: [AppConfig],
+  useFactory: (config: AppConfig) => ({
+    channels: [{ name: 'orders.audit', type: 'queue', capacity: config.auditCapacity }],
+    outbound: { grpc: { bindings: [/* a call may close over an injected client */] } },
+  }),
+  flows: [PlaceOrderFlow],
+  graph: false,
+})
 ```
 
 ## Rules while wiring
@@ -107,6 +127,16 @@ IntegrationModule.forRoot({
   only on UNAVAILABLE / DEADLINE_EXCEEDED (`tries.on` default `['transient']`) and only with an
   idempotency key. Module spellings: `outbound.grpc.{defaults,bindings}` or
   `care.defaults['outbound-grpc']` (not both). `bindGrpcOut` binds through the module gateway.
+  Bindings bound after boot (e.g. in `onModuleInit`) are logged once and join the graph (since 0.16).
+- Outbound gRPC per message (since 0.17): `call(request, init, ctx)` gets the message context
+  (`ctx.message`, `ctx.attempts`); `resolveCall(ctx)` picks the call function per message (client of
+  its region / env), declare exactly one of `call` and `resolveCall` (a throwing resolver fails with
+  `kind: 'resolve'`, no try). `niceGrpcUnary(client.method.bind(client), (e) => Metadata(e))`
+  adapts a nice-grpc client. `lanes: { count, key: (ctx) => ..., maxKeys }` = one bulkhead per key
+  value (LRU, default 1000 keys; not on inbound). `outbound: { grpc: { requireDeadline: true } }`
+  fails boot for any binding whose `eachTryMs` resolves to 0. Behaviour change: a call inside a
+  care scope gets the scope's signal (also with `eachTryMs: 0`); an outside cancel fails it as
+  `kind: 'cancelled'`, code 1, no more tries, not counted by the valve.
 - Shared state across replicas: `state: redisCareState(evalScript, { prefix })` on `pace` and
   `valve`. ioredis: `(s, k, a) => redis.eval(s, k.length, ...k, ...a)`; node-redis:
   `(s, k, a) => client.eval(s, { keys: [...k], arguments: [...a] })`. If Redis is down, each binding
@@ -208,6 +238,63 @@ never return it.
   `MemoryIdempotencyLedger` (`transactional = false`) is refused there with `SagaUsageError`.
 - `maxLocksPerUnit` (default 64) caps the lock requests of one unit: raise it deliberately for
   batch keys, never from unbounded user input.
+
+## Wire app contexts (`forRoot({ context })`, since 0.18)
+
+An app that keeps its own `AsyncLocalStorage` (environment, request id, caller) declares each one
+as a `ContextSpec`. Estela captures it at every entry into message headers and restores it at every
+dispatch, so a handler behind a `queue` still sees the right environment.
+
+```ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { IntegrationModule, type ContextSpec, type ContextValues } from '@estela/nest';
+
+const envStore = new AsyncLocalStorage<ContextValues>();
+const requestStore = new AsyncLocalStorage<ContextValues>();
+const callerStore = new AsyncLocalStorage<ContextValues>();
+
+const over = (store: AsyncLocalStorage<ContextValues>) => ({
+  capture: () => store.getStore(),
+  restore: <T>(values: ContextValues, fn: () => T) => store.run({ ...values }, fn),
+});
+
+const contexts: ContextSpec[] = [
+  // A dispatch without x-env fails with ContextMissingError before the handler runs.
+  { name: 'env', headers: ['x-env'], required: true, wire: { 'x-env': 'x-env' }, ...over(envStore) },
+  // The app owns the correlation: new messages and outbound x-correlation-id take this value.
+  { name: 'request', headers: ['x-request-id'], correlationId: (v) => v['x-request-id'], ...over(requestStore) },
+  // Hidden in every trail writer, also with privacy: false; the delivered message keeps it.
+  { name: 'caller', headers: ['x-caller-token'], sensitive: true, ...over(callerStore) },
+];
+
+IntegrationModule.forRoot({
+  context: contexts,
+  channels: [
+    { name: 'orders.in', type: 'direct' },                         // direct: 'all' by default
+    { name: 'orders.work', type: 'queue', context: 'all' },
+    { name: 'orders.audit', type: 'pubsub', context: ['request'] }, // only some contexts
+    { name: 'metrics', type: 'queue', context: 'none' },           // never restored
+  ],
+});
+```
+
+- Rule: with `forRoot({ context })`, every non-`direct` channel declares `context` (`'all'`, a list
+  of context names or `'none'`); boot fails with `ContextConfigError` otherwise. Duplicate names,
+  a header two contexts share, a reserved header, an unknown name in a channel's list or two
+  `correlationId` owners fail boot too.
+- Entries (`registry.send`, inbound REST/gRPC/GraphQL/Rabbit, reply gateway, outbound `request`,
+  `SagaRunner.run`) call each `capture()`; a header the message already carries is kept. A
+  `capture()` that throws or returns a bad value fails the entry with `ContextCaptureError`.
+- Every dispatch (activators, flow steps, outbound bindings incl. `resolveCall` and care keys, saga
+  steps) runs inside `restore(values)`; a `restore` that throws fails it with `ContextRestoreError`
+  before the handler. `context: 'none'` skips `restore` and keeps the headers on the message.
+- Context headers are reserved: a flow `headers` step and `carryHeaders` targets refuse them.
+- Context headers never reach gRPC metadata or HTTP headers, except those named in `wire`.
+- Values longer than `contextLimits.maxValueLength` (default 1024 UTF-16 code units) are refused.
+- Boot logs `context: <name> headers [<h>] (required) (sensitive: <h>)`, never a value.
+- Sagas: `new SagaRunner({ transactions, context: registry.context })` restores the contexts
+  captured at the start in every step, compensation and `afterCommit`.
+- Tests: `testContext(name, headers, options)` from `@estela/nest/testing` (see estela-testing).
 
 ## Verify adoption
 
