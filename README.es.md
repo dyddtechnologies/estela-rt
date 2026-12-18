@@ -31,8 +31,8 @@
 | 🔁 **Request/reply** | Canales de respuesta efímeros y timeouts sin carreras. |
 | 🛰 **Adaptadores de entrada** | REST · gRPC · RabbitMQ · GraphQL, **declarados en tus controllers**. |
 | 🔭 **Trazas** | `x-trace-id`, `x-correlation-id`, `x-causation-id`; el contexto se reconstruye de los headers en cada salto. |
-| 🧭 **Contextos declarados** | Tu propio `AsyncLocalStorage` (entorno, id de petición…) viaja en headers y se restaura detrás de cada canal. *Próxima versión.* |
-| 📡 **gRPC saliente por mensaje** | Elige el cliente por mensaje, adaptador de `nice-grpc`, bulkhead por clave, deadlines obligatorios. *Próxima versión.* |
+| 🧭 **Contextos declarados** | Tu propio `AsyncLocalStorage` (entorno, id de petición…) viaja en headers y se restaura detrás de cada canal. *Desde 0.18.* |
+| 📡 **gRPC saliente por mensaje** | Elige el cliente por mensaje, adaptador de `nice-grpc`, bulkhead por clave, deadlines obligatorios. *Desde 0.17.* |
 | 🛡 **Idempotencia** | Scopes `flow:*` / `activator:*` con store intercambiable (memoria o Redis). |
 | 🧾 **Sagas** | Unidades de trabajo, compensación, locks, reintentos, `afterCommit` y máquinas de estado con `transition()`. |
 | 🔒 **Privacidad** | Marca los datos privados para que logs, stores y ledgers nunca los guarden. |
@@ -53,7 +53,7 @@ flowchart LR
 ESTELA se distribuye como **asset de una GitHub Release**, así que no necesitas un registro npm ni un token. Fija una versión exacta:
 
 ```bash
-npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.16.0/estela-nest-0.16.0.tgz
+npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.18.0/estela-nest-0.18.0.tgz
 ```
 
 <details>
@@ -78,7 +78,7 @@ Funciona igual con `pnpm add` y `yarn add`. La URL queda en tu `package.json`, a
 | `rxjs` | 7 | peer |
 | `amqplib` · `@grpc/grpc-js` · `@nestjs/graphql` | — | **opcionales**, solo para los adaptadores RabbitMQ / gRPC / GraphQL |
 
-> **Notas de compatibilidad de v0.16.0** (verificadas compilando y arrancando los ejemplos de este README en un proyecto NestJS 11 limpio, sin `@nestjs/swagger`):
+> **Notas de compatibilidad (desde v0.16.0)** (verificadas compilando y arrancando los ejemplos de este README en un proyecto NestJS 11 limpio, sin `@nestjs/swagger`):
 > - ✅ **NestJS 10 y 11** instalan sin `--legacy-peer-deps`.
 > - ✅ **`@nestjs/swagger` es opcional.** Sin él, las rutas del grafo y los DTO de entrada simplemente no llevan metadatos de Swagger; `setupIntegrationSwagger` lanza `OptionalPeerMissingError` y te dice que lo instales.
 > - ✅ **`@estela/nest/testing`** se resuelve con cualquier `moduleResolution`, incluido el `"node"` por defecto de Nest.
@@ -241,7 +241,7 @@ con el error original en `cause`). La fábrica puede devolver una promesa.
 
 ## 📡 gRPC saliente por mensaje
 
-> *Próxima versión.* No está en 0.16.0.
+> *Desde 0.17.*
 
 `OutboundGrpcGateway` hace llamadas gRPC de petición/respuesta con deadlines, reintentos, errores tipados y
 metadatos de traza. Tú conservas tu cliente gRPC: Estela recibe una función de llamada y nunca importa uno.
@@ -306,7 +306,7 @@ tiempo sigue siendo `kind: 'deadline'`, código 4.
 
 ## 🧭 Contextos declarados
 
-> *Próxima versión.* No está en 0.16.0.
+> *Desde 0.18.*
 
 Una app que guarda datos de la petición en su propio `AsyncLocalStorage` (entorno, id de petición, quién
 llama) declara cada uno como un `ContextSpec`. Estela lo **captura** en headers del mensaje en cada entrada y
@@ -385,7 +385,7 @@ const reply = await waitFor(registry, 'reply.http-1', 2_000);
 
 `captureTrail()` + `expectNoLeak()` prueban que un secreto (una tarjeta, un token) nunca llega a un log, un store o un ledger.
 
-*Próxima versión:* `testContext(name, headers, options)` te da un `ContextSpec` sobre su propio store, más `run`, `current` y `disable`:
+*Desde 0.18:* `testContext(name, headers, options)` te da un `ContextSpec` sobre su propio store, más `run`, `current` y `disable`:
 
 ```ts
 import { testContext } from '@estela/nest/testing';
@@ -427,7 +427,8 @@ for s in estela-setup estela-flows estela-testing estela-review; do cp -R skills
 | Versión | Qué revisar |
 |---|---|
 | **0.16** | `@nestjs/swagger` ahora es opcional: si llamas a `setupIntegrationSwagger`, déjalo en tu propio `package.json`. Las bindings ligadas después del arranque ahora aparecen en el log de arranque y en el grafo. |
-| **Próxima versión** | Las llamadas gRPC dentro de un ámbito de care reciben su señal y fallan como `cancelled` (sin más intentos) cuando se cancela; ver [Cancelación](#-grpc-saliente-por-mensaje). Los contextos declarados son opt-in: sin `forRoot({ context })` no cambia nada. |
+| **0.17** | Las llamadas gRPC dentro de un ámbito de care reciben su señal y fallan como `cancelled` (sin más intentos) cuando se cancela; ver [Cancelación](#-grpc-saliente-por-mensaje). |
+| **0.18** | Los contextos declarados son opt-in: sin `forRoot({ context })` no cambia nada. |
 
 ## ❓ Preguntas frecuentes
 

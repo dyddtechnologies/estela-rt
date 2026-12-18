@@ -84,7 +84,7 @@ Where it goes (each takes a `CareRef`: a profile name, an inline `Care`, `{ use,
 | Subject | Option | Notes |
 |---|---|---|
 | Outbound REST binding | `care` on the binding, `outbound.rest.defaults`, `@OutboundRest`, ad-hoc `request()` | `timeoutMs` / `retry` stay as the 0.9.0 spellings (no tries left, no spread) |
-| Outbound gRPC binding | `care` on `OutboundGrpcGateway.bind` or `bindGrpcOut`, `outbound.grpc.defaults`, `care.defaults['outbound-grpc']` | `eachTryMs` is the gRPC deadline; `tries.on` defaults to `['transient']`; no call-level `care` (call `eachTryMs` only); `bindGrpcOut` without care: one try, no deadline. Next release: `lanes.key` + `maxKeys` (bulkhead per key value), `outbound.grpc.requireDeadline`, and an outside cancel of the enclosing care scope ends the try as `cancelled` (no more tries) |
+| Outbound gRPC binding | `care` on `OutboundGrpcGateway.bind` or `bindGrpcOut`, `outbound.grpc.defaults`, `care.defaults['outbound-grpc']` | `eachTryMs` is the gRPC deadline; `tries.on` defaults to `['transient']`; no call-level `care` (call `eachTryMs` only); `bindGrpcOut` without care: one try, no deadline. Since 0.17: `lanes.key` + `maxKeys` (bulkhead per key value), `outbound.grpc.requireDeadline`, and an outside cancel of the enclosing care scope ends the try as `cancelled` (no more tries) |
 | Activator | `@ServiceActivator(ch, { care })` | extra tries only with `idempotent: true` or a message key; prefer `lanes` + `patience` here |
 | Inbound | `@InboundRest({ care })`, `inbound.care` | `lanes` / `pace` only; 429 + `Retry-After` before the idempotency claim; refused on Rabbit |
 | Saga step | `.outbound(name, run, { compensate, care })` | no `planB`; `tries.max > 1` needs `tries.idempotent: true`; one hop; compensate once after the last try |
@@ -113,7 +113,7 @@ on awaited targets; `to` → all but `planB`, except `planB: { channel }` (plain
 - Read the running try's abort signal with `currentTrySignal()` inside activators, flow functions
   and saga steps.
 
-## Declared contexts (next release)
+## Declared contexts (since 0.18)
 
 - With `forRoot({ context })`, choose `context` on every `queue` / `pubsub` / `fanout` channel:
   `'all'` when its handlers need the app context (environment, request id), a list when only some,

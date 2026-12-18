@@ -46,7 +46,7 @@ included); on 0.15.x it needs `node16`, `nodenext` or `bundler`.
 - For `once` commands: same `request_id` twice → one run and equal responses; another organization
   → a new run; a failure → the retry runs.
 
-## Declared contexts (next release)
+## Declared contexts (since 0.18)
 
 ```ts
 import { testContext } from '@estela/nest/testing';
@@ -65,7 +65,7 @@ Assert per context: restored behind each non-`direct` channel kind you use; `Con
 when a `required` header is missing; `'none'` channels see no context; context headers absent from
 outbound metadata unless listed in `wire`; `expectNoLeak` for `sensitive` headers.
 
-## Outbound gRPC per message (next release)
+## Outbound gRPC per message (since 0.17)
 
 - `resolveCall`: two messages with different keys reach different stubs; a throwing resolver fails
   with `OutboundGrpcError` `kind: 'resolve'` and no stub is called.

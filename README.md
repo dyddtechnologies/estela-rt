@@ -31,8 +31,8 @@
 | 🔁 **Request/reply** | Ephemeral reply channels and race-free timeouts. |
 | 🛰 **Inbound adapters** | REST · gRPC · RabbitMQ · GraphQL, **declared on your controllers**. |
 | 🔭 **Tracing** | `x-trace-id`, `x-correlation-id`, `x-causation-id`; the context is rebuilt from headers at every hop. |
-| 🧭 **Declared contexts** | Your own `AsyncLocalStorage` (environment, request id…) travels in headers and is restored behind every channel. *Next release.* |
-| 📡 **Outbound gRPC per message** | Pick the client per message, `nice-grpc` adapter, bulkhead per key, required deadlines. *Next release.* |
+| 🧭 **Declared contexts** | Your own `AsyncLocalStorage` (environment, request id…) travels in headers and is restored behind every channel. *Since 0.18.* |
+| 📡 **Outbound gRPC per message** | Pick the client per message, `nice-grpc` adapter, bulkhead per key, required deadlines. *Since 0.17.* |
 | 🛡 **Idempotency** | `flow:*` / `activator:*` scopes with a swappable store (memory or Redis). |
 | 🧾 **Sagas** | Units of work, compensation, locks, retry, `afterCommit` and state machines with `transition()`. |
 | 🔒 **Privacy** | Marks private data so logs, stores and ledgers never keep it. |
@@ -53,7 +53,7 @@ flowchart LR
 ESTELA is distributed as a **GitHub Release asset**, so you don't need an npm registry or a token. Pin an exact version:
 
 ```bash
-npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.16.0/estela-nest-0.16.0.tgz
+npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.18.0/estela-nest-0.18.0.tgz
 ```
 
 <details>
@@ -78,7 +78,7 @@ Works the same with `pnpm add` and `yarn add`. The URL stays in your `package.js
 | `rxjs` | 7 | peer |
 | `amqplib` · `@grpc/grpc-js` · `@nestjs/graphql` | — | **optional**, only for the RabbitMQ / gRPC / GraphQL adapters |
 
-> **Compatibility notes for v0.16.0** (checked by compiling and booting the examples of this README in a clean NestJS 11 project, without `@nestjs/swagger`):
+> **Compatibility notes (since v0.16.0)** (checked by compiling and booting the examples of this README in a clean NestJS 11 project, without `@nestjs/swagger`):
 > - ✅ **NestJS 10 and 11** install without `--legacy-peer-deps`.
 > - ✅ **`@nestjs/swagger` is optional.** Without it the graph routes and inbound DTOs simply carry no Swagger metadata; `setupIntegrationSwagger` throws `OptionalPeerMissingError` telling you to install it.
 > - ✅ **`@estela/nest/testing`** resolves with every `moduleResolution`, Nest's default `"node"` included.
@@ -240,7 +240,7 @@ error in `cause`). The factory may return a promise.
 
 ## 📡 Outbound gRPC per message
 
-> *Next release.* Not in 0.16.0.
+> *Since 0.17.*
 
 `OutboundGrpcGateway` makes request/reply gRPC calls with deadlines, tries, typed errors and trace
 metadata. You keep your gRPC client: Estela takes a call function and never imports one.
@@ -305,7 +305,7 @@ its own time is still `kind: 'deadline'`, code 4.
 
 ## 🧭 Declared contexts
 
-> *Next release.* Not in 0.16.0.
+> *Since 0.18.*
 
 An app that keeps request data in its own `AsyncLocalStorage` (environment, request id, caller)
 declares each one as a `ContextSpec`. Estela **captures** it into message headers at every entry and
@@ -384,7 +384,7 @@ const reply = await waitFor(registry, 'reply.http-1', 2_000);
 
 `captureTrail()` + `expectNoLeak()` prove that a secret (a card number, a token) never reaches a log, a store or a ledger.
 
-*Next release:* `testContext(name, headers, options)` gives you a `ContextSpec` over its own store, plus `run`, `current` and `disable`:
+*Since 0.18:* `testContext(name, headers, options)` gives you a `ContextSpec` over its own store, plus `run`, `current` and `disable`:
 
 ```ts
 import { testContext } from '@estela/nest/testing';
@@ -425,7 +425,8 @@ for s in estela-setup estela-flows estela-testing estela-review; do cp -R skills
 | Version | What to check |
 |---|---|
 | **0.16** | `@nestjs/swagger` is now optional: if you call `setupIntegrationSwagger`, keep it in your own `package.json`. Bindings made after boot now show up in the boot log and the graph. |
-| **Next release** | gRPC calls inside a care scope get its signal and fail as `cancelled` (no more tries) when it is cancelled, see [Cancellation](#-outbound-grpc-per-message). Declared contexts are opt-in: without `forRoot({ context })` nothing changes. |
+| **0.17** | gRPC calls inside a care scope get its signal and fail as `cancelled` (no more tries) when it is cancelled, see [Cancellation](#-outbound-grpc-per-message). |
+| **0.18** | Declared contexts are opt-in: without `forRoot({ context })` nothing changes. |
 
 ## ❓ FAQ
 

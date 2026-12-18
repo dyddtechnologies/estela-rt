@@ -128,7 +128,7 @@ IntegrationModule.forRoot({
   idempotency key. Module spellings: `outbound.grpc.{defaults,bindings}` or
   `care.defaults['outbound-grpc']` (not both). `bindGrpcOut` binds through the module gateway.
   Bindings bound after boot (e.g. in `onModuleInit`) are logged once and join the graph (since 0.16).
-- Outbound gRPC per message (next release): `call(request, init, ctx)` gets the message context
+- Outbound gRPC per message (since 0.17): `call(request, init, ctx)` gets the message context
   (`ctx.message`, `ctx.attempts`); `resolveCall(ctx)` picks the call function per message (client of
   its region / env), declare exactly one of `call` and `resolveCall` (a throwing resolver fails with
   `kind: 'resolve'`, no try). `niceGrpcUnary(client.method.bind(client), (e) => Metadata(e))`
@@ -239,7 +239,7 @@ never return it.
 - `maxLocksPerUnit` (default 64) caps the lock requests of one unit: raise it deliberately for
   batch keys, never from unbounded user input.
 
-## Wire app contexts (`forRoot({ context })`, next release)
+## Wire app contexts (`forRoot({ context })`, since 0.18)
 
 An app that keeps its own `AsyncLocalStorage` (environment, request id, caller) declares each one
 as a `ContextSpec`. Estela captures it at every entry into message headers and restores it at every
