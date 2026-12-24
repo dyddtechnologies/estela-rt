@@ -9,7 +9,7 @@
   [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](#-requisitos)
   [![NestJS](https://img.shields.io/badge/NestJS-10%20%7C%2011-E0234E?logo=nestjs&logoColor=white)](#-requisitos)
   [![TypeScript](https://img.shields.io/badge/TypeScript-listo-3178C6?logo=typescript&logoColor=white)](#-puntos-de-entrada)
-  [![licencia](https://img.shields.io/badge/licencia-MIT-blue)](./LICENSE)
+  [![licencia](https://img.shields.io/badge/licencia-comercial-blue)](#-licencia)
   [![D&DD Tech](https://img.shields.io/badge/por-D%26DD%20Tech-0A66C2)](https://www.dyddtech.com)
 
   [English](./README.md) · **Español**
@@ -50,7 +50,7 @@ flowchart LR
 
 ## 🚀 Instalar
 
-ESTELA se distribuye como **asset de una GitHub Release**, así que no necesitas un registro npm ni un token. Fija una versión exacta:
+ESTELA se distribuye como **asset de una GitHub Release**, así que no necesitas un registro npm ni un token de registro. Fija una versión exacta:
 
 ```bash
 npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.18.0/estela-nest-0.18.0.tgz
@@ -66,6 +66,8 @@ npm install "https://github.com/dyddtechnologies/estela-rt/releases/download/v${
 
 Funciona igual con `pnpm add` y `yarn add`. La URL queda en tu `package.json`, así que los builds son reproducibles.
 </details>
+
+> **Hace falta una llave de licencia.** ESTELA es software propietario de D&DD Technologies. Su uso está sujeto a licencia comercial y necesita una llave de licencia. Consulta [Licencia](#-licencia).
 
 ### 📋 Requisitos
 
@@ -444,7 +446,7 @@ Las GitHub Releases dan tarballs exactos e inmutables sin cuenta ni token de reg
 
 <details><summary><b>¿Lo puedo usar en un producto comercial?</b></summary>
 
-Sí. Tiene licencia MIT: es gratis para usar, modificar y distribuir, también comercialmente.
+Solo con una licencia comercial de D&DD Technologies. ESTELA es software propietario y necesita una llave de licencia. Consulta [Licencia](#-licencia).
 </details>
 
 <details><summary><b>¿Dónde está la referencia completa?</b></summary>
@@ -461,7 +463,9 @@ Preguntas o errores: [abre un issue](https://github.com/dyddtechnologies/estela-
 
 ## 📜 Licencia
 
-**ESTELA es una contribución de D&DD Tech a la comunidad open source.** Es gratis, también en productos comerciales, bajo la [Licencia MIT](./LICENSE). Este repositorio distribuye el runtime empaquetado y cómo usarlo.
+Copyright (c) D&DD Technologies. Todos los derechos reservados. **El uso de ESTELA está sujeto a licencia comercial y necesita una llave de licencia.** Consulta [`LICENSE`](./LICENSE). Para obtener una licencia y una llave, contacta a [D&DD Tech](https://www.dyddtech.com).
+
+Este repositorio distribuye el runtime empaquetado y cómo usarlo.
 
 ---
 
