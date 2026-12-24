@@ -9,7 +9,7 @@
   [![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](#-requirements)
   [![NestJS](https://img.shields.io/badge/NestJS-10%20%7C%2011-E0234E?logo=nestjs&logoColor=white)](#-requirements)
   [![TypeScript](https://img.shields.io/badge/TypeScript-ready-3178C6?logo=typescript&logoColor=white)](#-entry-points)
-  [![license](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+  [![license](https://img.shields.io/badge/license-commercial-blue)](#-license)
   [![D&DD Tech](https://img.shields.io/badge/by-D%26DD%20Tech-0A66C2)](https://www.dyddtech.com)
 
   **English** · [Español](./README.es.md)
@@ -50,7 +50,7 @@ flowchart LR
 
 ## 🚀 Install
 
-ESTELA is distributed as a **GitHub Release asset**, so you don't need an npm registry or a token. Pin an exact version:
+ESTELA is distributed as a **GitHub Release asset**, so you don't need an npm registry or a registry token. Pin an exact version:
 
 ```bash
 npm install https://github.com/dyddtechnologies/estela-rt/releases/download/v0.18.0/estela-nest-0.18.0.tgz
@@ -66,6 +66,8 @@ npm install "https://github.com/dyddtechnologies/estela-rt/releases/download/v${
 
 Works the same with `pnpm add` and `yarn add`. The URL stays in your `package.json`, so builds are reproducible.
 </details>
+
+> **License key required.** ESTELA is proprietary software of D&DD Technologies. Its use is subject to a commercial license and requires a license key. See [License](#-license).
 
 ### 📋 Requirements
 
@@ -437,12 +439,12 @@ No. Channels are in memory. RabbitMQ, gRPC and GraphQL are optional adapters for
 
 <details><summary><b>Why isn't it on npm?</b></summary>
 
-GitHub Releases give you exact, immutable tarballs without a registry account or token. Install by URL and pin it.
+GitHub Releases give you exact, immutable tarballs without a registry account or registry token. Install by URL and pin it. Being able to download the package does not grant a right to use it: see [License](#-license).
 </details>
 
 <details><summary><b>Can I use it in a commercial product?</b></summary>
 
-Yes. It is MIT-licensed: free to use, modify and ship, including commercially.
+Only under a commercial license from D&DD Technologies. ESTELA is proprietary software and requires a license key. See [License](#-license).
 </details>
 
 <details><summary><b>Where is the full reference?</b></summary>
@@ -459,7 +461,9 @@ Questions or bugs: [open an issue](https://github.com/dyddtechnologies/estela-rt
 
 ## 📜 License
 
-**ESTELA is a contribution of D&DD Tech to the open-source community.** It is free to use, including in commercial products, under the [MIT License](./LICENSE). This repository distributes the packaged runtime and how to use it.
+Copyright (c) D&DD Technologies. All rights reserved. **Use of ESTELA is subject to a commercial license and requires a license key.** See [`LICENSE`](./LICENSE). To get a license and a key, contact [D&DD Tech](https://www.dyddtech.com).
+
+This repository distributes the packaged runtime and how to use it.
 
 ---
 
