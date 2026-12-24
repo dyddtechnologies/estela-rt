@@ -441,7 +441,7 @@ No. Los canales viven en memoria. RabbitMQ, gRPC y GraphQL son adaptadores opcio
 
 <details><summary><b>¿Por qué no está en npm?</b></summary>
 
-Las GitHub Releases dan tarballs exactos e inmutables sin cuenta ni token de registro. Instala por URL y fíjala. Poder descargar el paquete no da derecho a usarlo: consulta [Licencia](#-licencia).
+Las GitHub Releases dan tarballs exactos e inmutables sin cuenta ni token de registro. Instala por URL y fíjala.
 </details>
 
 <details><summary><b>¿Lo puedo usar en un producto comercial?</b></summary>

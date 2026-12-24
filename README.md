@@ -439,7 +439,7 @@ No. Channels are in memory. RabbitMQ, gRPC and GraphQL are optional adapters for
 
 <details><summary><b>Why isn't it on npm?</b></summary>
 
-GitHub Releases give you exact, immutable tarballs without a registry account or registry token. Install by URL and pin it. Being able to download the package does not grant a right to use it: see [License](#-license).
+GitHub Releases give you exact, immutable tarballs without a registry account or registry token. Install by URL and pin it.
 </details>
 
 <details><summary><b>Can I use it in a commercial product?</b></summary>
